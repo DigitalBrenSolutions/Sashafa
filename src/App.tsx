@@ -63,8 +63,6 @@ const TEAM = [
 
 function App() {
   const headerRef = useRef<HTMLElement>(null)
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  const heroRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
     const onScroll = () => {
@@ -72,157 +70,6 @@ function App() {
     }
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
-  }, [])
-
-  useEffect(() => {
-    const canvas = canvasRef.current
-    const hero = heroRef.current
-    if (!canvas || !hero) return
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
-
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
-    let W = 0
-    let H = 0
-    let cx = 0
-    let cy = 0
-    let R = 1
-    let cells: { x: number; y: number; k: number; h: number }[] = []
-    let mx = -999
-    let my = -999
-    let t = 0
-    const S = 30
-    const G = 9
-    const stops: [number, number[]][] = [
-      [0, [11, 11, 16]],
-      [0.42, [24, 24, 34]],
-      [0.6, [10, 99, 255]],
-      [0.8, [0, 183, 255]],
-      [1, [90, 28, 245]],
-    ]
-
-    const col = (k: number): number[] => {
-      k = Math.max(0, Math.min(1, k))
-      for (let i = 1; i < stops.length; i++) {
-        if (k <= stops[i][0]) {
-          const a = stops[i - 1]
-          const b = stops[i]
-          const u = (k - a[0]) / (b[0] - a[0])
-          return [
-            a[1][0] + (b[1][0] - a[1][0]) * u,
-            a[1][1] + (b[1][1] - a[1][1]) * u,
-            a[1][2] + (b[1][2] - a[1][2]) * u,
-          ]
-        }
-      }
-      return stops[4][1]
-    }
-
-    const hash = (i: number, j: number) => {
-      const h = Math.sin(i * 127.1 + j * 311.7) * 43758.5453
-      return h - Math.floor(h)
-    }
-
-    const build = () => {
-      const r = hero.getBoundingClientRect()
-      W = r.width
-      H = r.height
-      canvas.width = W * dpr
-      canvas.height = H * dpr
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      cx = W * 0.72
-      cy = H / 2
-      R = Math.max(125, Math.min(W * 0.17, 250))
-      cells = []
-      const wide = W > 920
-      const step = S + G
-      for (let i = 0; i < W / step + 1; i++) {
-        for (let j = 0; j < H / step + 1; j++) {
-          const x = i * step + (j % 2) * 10
-          const y = j * step
-          const dx = x - cx
-          const dy = y - cy
-          const d = Math.sqrt(dx * dx + dy * dy) / R
-          let p = d < 1 ? 0 : d < 1.5 ? ((d - 1) / 0.5) * 0.5 : d < 2.6 ? 0.5 * (1 - (d - 1.5) / 1.1) : 0
-          if (wide) p *= Math.max(0, Math.min(1, (x - W * 0.42) / (W * 0.18)))
-          else p *= 0.55
-          if (hash(i, j) < p) {
-            const k = 0.5 + ((dx + dy) / (2.8 * R)) * 0.5
-            cells.push({ x, y, k, h: hash(j, i) })
-          }
-        }
-      }
-    }
-
-    let rafId = 0
-    const draw = () => {
-      ctx.clearRect(0, 0, W, H)
-      for (let n = 0; n < cells.length; n++) {
-        const q = cells[n]
-        const dx = q.x - mx
-        const dy = q.y - my
-        const d = Math.sqrt(dx * dx + dy * dy)
-        const boost = d < 170 ? 1 - d / 170 : 0
-        const pulse = reduce ? 1 : 0.82 + 0.18 * Math.sin(t * 1.6 + q.h * 9)
-        const sz = S * (0.55 + 0.45 * q.h) * pulse * (1 + boost * 0.7)
-        const rgb = col(q.k + boost * 0.25)
-        const ox = reduce ? 0 : Math.cos(t + q.h * 6) * 3 + (boost ? (dx / (d + 1)) * boost * 14 : 0)
-        const oy = reduce ? 0 : Math.sin(t * 0.8 + q.h * 6) * 3 + (boost ? (dy / (d + 1)) * boost * 14 : 0)
-        ctx.fillStyle = `rgb(${rgb[0] | 0},${rgb[1] | 0},${rgb[2] | 0})`
-        const x = q.x + ox - sz / 2
-        const y = q.y + oy - sz / 2
-        const rr = sz * 0.18
-        ctx.beginPath()
-        ctx.moveTo(x + rr, y)
-        ctx.arcTo(x + sz, y, x + sz, y + sz, rr)
-        ctx.arcTo(x + sz, y + sz, x, y + sz, rr)
-        ctx.arcTo(x, y + sz, x, y, rr)
-        ctx.arcTo(x, y, x + sz, y, rr)
-        ctx.fill()
-      }
-      t += 0.016
-      if (!reduce) rafId = requestAnimationFrame(draw)
-    }
-
-    let started = false
-    const go = () => {
-      if (started) return
-      started = true
-      build()
-      draw()
-    }
-
-    const onPointerMove = (e: PointerEvent) => {
-      const r = hero.getBoundingClientRect()
-      mx = e.clientX - r.left
-      my = e.clientY - r.top
-    }
-    const onPointerLeave = () => {
-      mx = -999
-      my = -999
-    }
-    let rt = 0
-    const onResize = () => {
-      window.clearTimeout(rt)
-      rt = window.setTimeout(() => {
-        build()
-        if (reduce) draw()
-      }, 150)
-    }
-
-    hero.addEventListener('pointermove', onPointerMove)
-    hero.addEventListener('pointerleave', onPointerLeave)
-    window.addEventListener('resize', onResize)
-    go()
-
-    return () => {
-      cancelAnimationFrame(rafId)
-      window.clearTimeout(rt)
-      hero.removeEventListener('pointermove', onPointerMove)
-      hero.removeEventListener('pointerleave', onPointerLeave)
-      window.removeEventListener('resize', onResize)
-    }
   }, [])
 
   return (
@@ -247,8 +94,7 @@ function App() {
       </header>
 
       <main id="top">
-        <section className="hero" ref={heroRef}>
-          <canvas id="cv" ref={canvasRef} aria-hidden="true" />
+        <section className="hero">
           <div className="wrap">
             <div>
               <div className="lbl" style={{ margin: 0 }}>
