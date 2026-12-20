@@ -65,7 +65,6 @@ function App() {
   const headerRef = useRef<HTMLElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const heroRef = useRef<HTMLElement>(null)
-  const logoRef = useRef<HTMLImageElement>(null)
 
   useEffect(() => {
     const onScroll = () => {
@@ -78,8 +77,7 @@ function App() {
   useEffect(() => {
     const canvas = canvasRef.current
     const hero = heroRef.current
-    const logoImg = logoRef.current
-    if (!canvas || !hero || !logoImg) return
+    if (!canvas || !hero) return
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
@@ -128,15 +126,14 @@ function App() {
 
     const build = () => {
       const r = hero.getBoundingClientRect()
-      const l = logoImg.getBoundingClientRect()
       W = r.width
       H = r.height
       canvas.width = W * dpr
       canvas.height = H * dpr
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      cx = l.left - r.left + l.width / 2
-      cy = l.top - r.top + l.height / 2
-      R = l.width / 2
+      cx = W * 0.72
+      cy = H / 2
+      R = Math.max(125, Math.min(W * 0.17, 250))
       cells = []
       const wide = W > 920
       const step = S + G
@@ -217,8 +214,7 @@ function App() {
     hero.addEventListener('pointermove', onPointerMove)
     hero.addEventListener('pointerleave', onPointerLeave)
     window.addEventListener('resize', onResize)
-    if (logoImg.complete) go()
-    else logoImg.addEventListener('load', go)
+    go()
 
     return () => {
       cancelAnimationFrame(rafId)
@@ -226,7 +222,6 @@ function App() {
       hero.removeEventListener('pointermove', onPointerMove)
       hero.removeEventListener('pointerleave', onPointerLeave)
       window.removeEventListener('resize', onResize)
-      logoImg.removeEventListener('load', go)
     }
   }, [])
 
@@ -280,14 +275,6 @@ function App() {
                   Makna logo kami
                 </a>
               </div>
-            </div>
-            <div className="stage">
-              <img
-                id="lg"
-                ref={logoRef}
-                src={logo}
-                alt="Logo PT Sashafa Sinergi Intervisi: huruf S berbentuk pita dengan piksel hitam dan biru"
-              />
             </div>
           </div>
         </section>
